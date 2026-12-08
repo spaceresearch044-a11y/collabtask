@@ -63,9 +63,6 @@ export const useAuth = () => {
       // Ensure profile exists first
       await supabase.rpc('ensure_user_profile_exists', { user_id: userId })
       
-      // Ensure profile exists first
-      await supabase.rpc('ensure_user_profile_exists', { user_id: userId })
-      
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
@@ -97,7 +94,12 @@ export const useAuth = () => {
       })
       
       if (error) {
-        dispatch(setError(error.message))
+        if (error.message.includes('refresh_token_not_found')) {
+          localStorage.clear()
+          dispatch(setError('Session expired. Please sign in again.'))
+        } else {
+          dispatch(setError(error.message))
+        }
       }
     } catch (error: any) {
       dispatch(setError(error.message))
@@ -124,8 +126,8 @@ export const useAuth = () => {
       if (error) {
         dispatch(setError(error.message))
       } else if (data.user && !data.user.email_confirmed_at) {
-        // Show success message for email confirmation
-        dispatch(setError('Account created successfully! You can now sign in.'))
+        // For email confirmation flow, show success message
+        dispatch(setError('Please check your email and click the confirmation link to complete your registration.'))
       }
     } catch (error: any) {
       dispatch(setError(error.message))
@@ -140,6 +142,7 @@ export const useAuth = () => {
     } catch (error) {
       console.error('Sign out error:', error)
     }
+    localStorage.clear()
     dispatch(clearAuth())
   }
 
@@ -157,41 +160,6 @@ export const useAuth = () => {
     }
     dispatch(setLoading(false))
   }
-  
-  const updateProfile = async (updates: { full_name?: string; email?: string }) => {
-    if (!user) throw new Error('User not authenticated')
-    
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .update(updates)
-        .eq('id', user.id)
-        .select()
-        .maybeSingle()
-      
-      if (error) throw error
-      
-      dispatch(setProfile(data))
-      return data
-    } catch (error: any) {
-      throw error
-    }
-  }
-  
-  const updatePassword = async (currentPassword: string, newPassword: string) => {
-    if (!user) throw new Error('User not authenticated')
-    
-    try {
-      const { error } = await supabase.auth.updateUser({
-        password: newPassword
-      })
-      
-      if (error) throw error
-    } catch (error: any) {
-      throw error
-    }
-  }
-  
   return {
     user,
     profile,
@@ -201,7 +169,5 @@ export const useAuth = () => {
     signUp,
     signOut,
     resendConfirmation,
-    updateProfile,
-    updatePassword,
   }
 }
